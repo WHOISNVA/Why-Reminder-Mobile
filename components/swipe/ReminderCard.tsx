@@ -6,6 +6,7 @@ import { AuthImage } from "@/components/ui/AuthImage";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import { useThemeMode } from "@/hooks/useThemeMode";
 import { mediaUrl } from "@/lib/api";
+import { parseProgramContent, type ProgramCardCopy } from "@/lib/programCards";
 import { extractYouTubeVideoId } from "@/lib/youtube";
 import { CATEGORIES, EMOTIONS, cardContentColors, isDarkColor, resolveCardBackground } from "@/lib/theme";
 import type { Reminder } from "@/shared/types";
@@ -55,15 +56,22 @@ export function ReminderCard({ reminder, active = true, onEdit }: Props) {
   const fileUrl = reminder.filePath ? mediaUrl(`/api/uploads/${reminder.filePath}`) : null;
   const showFileLink = Boolean(reminder.fileName && !showImage && reminder.contentType === "file");
   const ink: Ink = showImage ? PHOTO_INK : cardContentColors(cardBackground, colors);
+  const program = parseProgramContent(reminder.content);
 
   const header = (
     <View style={styles.header}>
       <View style={styles.eyebrow}>
         <View style={[styles.dot, { backgroundColor: emotion.color }]} />
         <Text numberOfLines={1} style={[styles.eyebrowText, { color: ink.mutedForeground }]}>
-          {emotion.label}
-          <Text style={{ opacity: 0.5 }}>{"   ·   "}</Text>
-          {category}
+          {program ? (
+            program.kicker
+          ) : (
+            <>
+              {emotion.label}
+              <Text style={{ opacity: 0.5 }}>{"   ·   "}</Text>
+              {category}
+            </>
+          )}
         </Text>
       </View>
       {active && onEdit ? (
@@ -154,6 +162,22 @@ export function ReminderCard({ reminder, active = true, onEdit }: Props) {
     );
   }
 
+  if (program) {
+    return (
+      <View style={cardStyle}>
+        <View pointerEvents="none" style={[styles.tint, { experimental_backgroundImage: tintGradient(emotion.color) }]} />
+        {header}
+        <ScrollView
+          contentContainerStyle={program.pairs.length === 1 ? styles.stage : styles.programList}
+          showsVerticalScrollIndicator={false}
+          nestedScrollEnabled
+        >
+          <ProgramBody program={program} title={reminder.title} ink={ink} emotionColor={emotion.color} />
+        </ScrollView>
+      </View>
+    );
+  }
+
   return (
     <View style={cardStyle}>
       <View pointerEvents="none" style={[styles.tint, { experimental_backgroundImage: tintGradient(emotion.color) }]} />
@@ -187,6 +211,68 @@ export function ReminderCard({ reminder, active = true, onEdit }: Props) {
           </Pressable>
         ) : null}
       </ScrollView>
+    </View>
+  );
+}
+
+function ProgramBody({
+  program,
+  title,
+  ink,
+  emotionColor,
+}: {
+  program: ProgramCardCopy;
+  title: string;
+  ink: Ink;
+  emotionColor: string;
+}) {
+  if (program.pairs.length === 1) {
+    const { question, answer } = program.pairs[0];
+    const longAnswer = answer.length > 160 || answer.includes("\n");
+    return (
+      <View style={styles.promptBlock}>
+        <Text
+          style={[
+            styles.question,
+            {
+              color: ink.foreground,
+              textAlign: question.length > 120 ? "left" : "center",
+            },
+          ]}
+        >
+          {question}
+        </Text>
+        <View style={[styles.rule, { backgroundColor: emotionColor, alignSelf: "center" }]} />
+        <Text
+          style={[
+            styles.answer,
+            {
+              color: ink.foreground,
+              textAlign: longAnswer ? "left" : "center",
+              fontSize: longAnswer ? 18 : 22,
+              lineHeight: longAnswer ? 28 : 32,
+            },
+          ]}
+        >
+          {answer}
+        </Text>
+      </View>
+    );
+  }
+
+  const showTitle = title.trim().toLowerCase() !== program.kicker.trim().toLowerCase();
+  return (
+    <View style={styles.promptList}>
+      {showTitle ? (
+        <Text style={[styles.programTitle, { color: ink.foreground, fontSize: titleSize(title, 40) }]}>{title}</Text>
+      ) : null}
+      {program.pairs.map((pair, index) => (
+        <View key={`${pair.question}-${index}`} style={index > 0 ? styles.pair : undefined}>
+          {index > 0 ? <View style={[styles.pairRule, { backgroundColor: ink.border }]} /> : null}
+          <Text style={[styles.pairQuestion, { color: ink.mutedForeground }]}>{pair.question}</Text>
+          <Text style={[styles.pairAnswer, { color: ink.foreground }]}>{pair.answer}</Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -301,4 +387,23 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   photoBody: { color: "rgba(255,255,255,0.86)", fontSize: 16, lineHeight: 23 },
+  promptBlock: { maxWidth: 340, alignSelf: "center" },
+  question: { fontSize: 17, lineHeight: 24, fontWeight: "600" },
+  answer: { fontWeight: "500" },
+  programList: {
+    paddingHorizontal: 26,
+    paddingTop: 12,
+    paddingBottom: 36,
+  },
+  promptList: { gap: 0 },
+  programTitle: {
+    fontFamily: "BebasNeue",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    marginBottom: 18,
+  },
+  pair: { marginTop: 16 },
+  pairRule: { height: StyleSheet.hairlineWidth, marginBottom: 16 },
+  pairQuestion: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
+  pairAnswer: { fontSize: 17, lineHeight: 25, marginTop: 4 },
 });

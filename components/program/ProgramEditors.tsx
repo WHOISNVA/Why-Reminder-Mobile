@@ -5,8 +5,14 @@ import { useThemeMode } from "@/hooks/useThemeMode";
 import {
   BREAK_QUESTIONS,
   BUILD_QUESTIONS,
+  FACET_QUESTIONS,
   HABIT_KINDS,
+  HABIT_PROMPTS,
+  STORY_QUESTION,
+  SUPPORT_QUESTION,
   VOICE_PRESETS,
+  VOICE_QUESTIONS,
+  WHY_QUESTIONS,
   createEntryId,
   emptyRoutine,
   type HabitField,
@@ -17,48 +23,6 @@ import {
 } from "@/lib/program";
 
 type Editor = { program: ProgramData; updateProgram: (next: ProgramData) => void };
-
-const WHY_QUESTIONS: Record<string, { question: string; help: string }> = {
-  toward: {
-    question: "What do you want to accomplish, and why does it matter to you now?",
-    help: "Say it plainly. Big or small, it counts.",
-  },
-  reason: {
-    question: "Who are you doing this for, and what do you want them to see in you?",
-    help: "Family, friends, someone you haven't met yet, or yourself.",
-  },
-  values: {
-    question: "Five years from now, what do you want to be able to tell yourself you did?",
-    help: "Say it the way you'd want to hear it then.",
-  },
-};
-
-const FACET_QUESTIONS: Record<string, { question: string; help: string }> = {
-  creative: {
-    question: "What do you want to have created, and what would make you proud of it?",
-    help: "What you want to make, play, write, or build.",
-  },
-  financial: {
-    question: "Where do you want to be with money, and what would that free you to do?",
-    help: "Where your money is now, where you want it to be, and why.",
-  },
-  family: {
-    question: "Who do you want to be to the people closest to you?",
-    help: "Partner, kids, parents, friends, or people you haven't met yet.",
-  },
-  health: {
-    question: "How do you want to feel in your body and mind, and what would that let you do?",
-    help: "Body, sleep, and mind.",
-  },
-  work: {
-    question: "What do you want your work to mean, and who should it help?",
-    help: "What you do now, and what you want it to become.",
-  },
-  growth: {
-    question: "Where do you want to grow as a person?",
-    help: "Faith, learning, peace of mind, or something else.",
-  },
-};
 
 function Question({
   question,
@@ -146,14 +110,14 @@ export function SoulEditor({ program, updateProgram }: Editor) {
 
   return (
     <View style={{ gap: 24 }}>
-      <Question tag="Identity" question="Who are you becoming?" help="Picture yourself already living the life you want. Finish the sentence: I'm someone who…">
+      <Question tag="Identity" question={VOICE_QUESTIONS.identity.question} help={VOICE_QUESTIONS.identity.help}>
         <TextField
           value={program.voice.identity}
           multiline
           onChangeText={(identity) => setVoice({ identity })}
         />
       </Question>
-      <Question tag="Voice" question="When you're at your best, how do people experience you?" help="Pick the one that sounds most like you.">
+      <Question tag="Voice" question={VOICE_QUESTIONS.preset.question} help={VOICE_QUESTIONS.preset.help}>
         <View style={{ gap: 8 }}>
           {VOICE_PRESETS.map((preset) => {
             const selected = program.voice.preset === preset.id;
@@ -176,7 +140,7 @@ export function SoulEditor({ program, updateProgram }: Editor) {
           })}
         </View>
       </Question>
-      <Question question="How do you want to talk to people, even on a hard day?" help="Words you use, how you treat people, what you'd never say.">
+      <Question question={VOICE_QUESTIONS.note.question} help={VOICE_QUESTIONS.note.help}>
         <TextField value={program.voice.note} multiline onChangeText={(note) => setVoice({ note })} />
       </Question>
     </View>
@@ -241,7 +205,7 @@ export function SkillEditor({ program, updateProgram }: Editor) {
 
             {building ? (
               <>
-                <Question question="What is the habit, and which Plan goal does it serve?">
+                <Question question={HABIT_PROMPTS.buildIntro}>
                   <TextField
                     label="The habit"
                     value={routine.name}
@@ -276,7 +240,7 @@ export function SkillEditor({ program, updateProgram }: Editor) {
               </>
             ) : (
               <>
-                <Question question="What habit are you breaking?">
+                <Question question={HABIT_PROMPTS.breakIntro}>
                   <TextField value={routine.name} onChangeText={(name) => update(routine.id, { name })} />
                 </Question>
                 {BREAK_QUESTIONS.slice(0, 2).map((entry) => field(routine, entry.field, entry.question))}
@@ -317,7 +281,7 @@ export function PlanEditor({ program, updateProgram }: Editor) {
 
   return (
     <View style={{ gap: 24 }}>
-      <Question tag="Story" question="Picture the last chapter of your life." help="What do you hope people say about the life you lived?">
+      <Question tag="Story" question={STORY_QUESTION.question} help={STORY_QUESTION.help}>
         <TextField
           value={program.plan.story}
           multiline
@@ -346,7 +310,7 @@ export function PlanEditor({ program, updateProgram }: Editor) {
           </Question>
         );
       })}
-      <Question question="Who can you contact when you're struggling?" help="Optional. Name and phone, email, or link.">
+      <Question question={SUPPORT_QUESTION.question} help={SUPPORT_QUESTION.help}>
         <TextField
           label="Name"
           value={program.plan.supportName}

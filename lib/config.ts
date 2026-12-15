@@ -38,7 +38,8 @@ function resolveApiUrl() {
     return `http://10.0.2.2:${port}`;
   }
 
-  return fromEnv || "http://localhost:5001";
+  // Store builds have no .env. They talk to the hosted API.
+  return fromEnv || "https://whyreminder.click";
 }
 
 export const API_URL = resolveApiUrl();

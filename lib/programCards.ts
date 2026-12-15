@@ -1,6 +1,17 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fetchReminders, saveReminder } from "@/lib/api";
-import type { ProgramData, Routine } from "@/lib/program";
+import {
+  BREAK_QUESTIONS,
+  BUILD_QUESTIONS,
+  FACET_QUESTIONS,
+  HABIT_PROMPTS,
+  STORY_QUESTION,
+  SUPPORT_QUESTION,
+  VOICE_QUESTIONS,
+  WHY_QUESTIONS,
+  type ProgramData,
+  type Routine,
+} from "@/lib/program";
 import type { ContentType, Reminder } from "@/shared/types";
 
 export type ProgramCard = {
@@ -11,6 +22,10 @@ export type ProgramCard = {
   emotion: string;
   backgroundColor: string;
 };
+
+export type ProgramPrompt = { question: string; answer: string };
+
+export type ProgramCardCopy = { kicker: string; pairs: ProgramPrompt[] };
 
 type LedgerEntry = { id: number; title: string; content: string };
 type Ledger = Record<string, LedgerEntry>;
@@ -30,24 +45,70 @@ const FACET_CATEGORIES: Record<string, string> = {
   growth: "personal",
 };
 
-function lines(...parts: (string | false)[]) {
-  return parts.filter((part): part is string => Boolean(part && part.trim())).join("\n\n");
+function formatProgramContent(kicker: string, pairs: ProgramPrompt[]) {
+  const body = pairs.map((pair) => `> ${pair.question.trim()}\n\n${pair.answer.trim()}`).join("\n\n");
+  return `Program · ${kicker.trim()}\n\n${body}`;
 }
 
-function routineContent(routine: Routine) {
-  if (routine.kind === "break") {
-    return lines(
-      Boolean(routine.ifFeel.trim() && routine.ifWill.trim()) &&
-        `If I feel ${routine.ifFeel.trim()}, I will ${routine.ifWill.trim()}.`,
-      routine.replacement.trim() && `Instead: ${routine.replacement.trim()}`,
-      routine.slip.trim() && `If I slip: ${routine.slip.trim()}`,
-    );
+/** Pulls the section label and each question/answer out of a Program card. */
+export function parseProgramContent(content: string | null | undefined): ProgramCardCopy | null {
+  if (!content) return null;
+  const match = content.match(/^Program · ([^\n]+)\n\n([\s\S]+)$/);
+  if (!match) return null;
+  const pairs: ProgramPrompt[] = [];
+  for (const chunk of match[2].split(/\n\n(?=> )/)) {
+    const parts = chunk.match(/^> ([^\n]+)\n\n([\s\S]+)$/);
+    if (!parts) return null;
+    const question = parts[1].trim();
+    const answer = parts[2].trim();
+    if (!question || !answer) return null;
+    pairs.push({ question, answer });
   }
-  return lines(
-    routine.goal.trim() && `For: ${routine.goal.trim()}`,
-    routine.minimum.trim() && `On a bad day: ${routine.minimum.trim()}`,
-    routine.reminder.trim(),
-  );
+  return pairs.length ? { kicker: match[1].trim(), pairs } : null;
+}
+
+/** Editor shows the questions and answers, without the section marker. */
+export function programContentForEditor(content: string | null | undefined) {
+  const parsed = parseProgramContent(content);
+  if (!parsed) return content ?? "";
+  return parsed.pairs.map((pair) => `> ${pair.question}\n\n${pair.answer}`).join("\n\n");
+}
+
+/** Keeps a hand-edited Program card tied to its questions when the answers still line up. */
+export function programContentForSave(original: string | null | undefined, edited: string) {
+  const parsed = parseProgramContent(original);
+  if (!parsed) return edited;
+  const wrapped = `Program · ${parsed.kicker}\n\n${edited.trim()}`;
+  return parseProgramContent(wrapped) ? wrapped : edited.trim();
+}
+
+function cardContent(kicker: string, pairs: Array<ProgramPrompt | false>) {
+  const filled = pairs.filter((pair): pair is ProgramPrompt => Boolean(pair && pair.answer.trim()));
+  return filled.length ? formatProgramContent(kicker, filled) : "";
+}
+
+function asked(question: string, answer: string): ProgramPrompt | false {
+  const text = answer.trim();
+  return text ? { question, answer: text } : false;
+}
+
+function routinePairs(routine: Routine): Array<ProgramPrompt | false> {
+  if (routine.kind === "break") {
+    const ifThen = [routine.ifFeel.trim() && `If I feel ${routine.ifFeel.trim()}`, routine.ifWill.trim() && `I will ${routine.ifWill.trim()}`]
+      .filter((part): part is string => Boolean(part))
+      .join(", ");
+    return [
+      asked(BREAK_QUESTIONS[0].question, routine.cue),
+      asked(BREAK_QUESTIONS[1].question, routine.replacement),
+      asked(HABIT_PROMPTS.ifThen, ifThen ? `${ifThen}.` : ""),
+      asked(BREAK_QUESTIONS[2].question, routine.support),
+      asked(BREAK_QUESTIONS[3].question, routine.slip),
+    ];
+  }
+  return [
+    asked(HABIT_PROMPTS.goal, routine.goal),
+    ...BUILD_QUESTIONS.map((entry) => asked(entry.question, routine[entry.field])),
+  ];
 }
 
 export function deriveProgramCards(program: ProgramData): ProgramCard[] {
@@ -56,33 +117,51 @@ export function deriveProgramCards(program: ProgramData): ProgramCard[] {
   for (const why of program.whys) {
     const text = why.text.trim();
     if (!text) continue;
-    const preset = WHY_CARDS[why.id] ?? {
+    const known = WHY_CARDS[why.id];
+    const preset = known ?? {
       title: why.prompt,
       category: "personal",
       emotion: "inspired",
       backgroundColor: "charcoal",
     };
-    cards.push({ key: `whys:${why.id}`, content: text, ...preset });
+    const question = WHY_QUESTIONS[why.id]?.question ?? why.prompt;
+    const content = cardContent(known ? known.title : "In my own words", [asked(question, text)]);
+    if (content) cards.push({ key: `whys:${why.id}`, content, ...preset });
   }
 
-  if (program.voice.identity.trim()) {
+  const identity = cardContent("Who I'm becoming", [
+    asked("I'm someone who…", program.voice.identity),
+  ]);
+  if (identity) {
     cards.push({
       key: "voice:identity",
       title: "Who I'm becoming",
-      content: program.voice.identity.trim(),
+      content: identity,
       category: "personal",
       emotion: "confident",
       backgroundColor: "plum",
     });
   }
 
+  const voiceNote = cardContent("How I talk", [asked(VOICE_QUESTIONS.note.question, program.voice.note)]);
+  if (voiceNote) {
+    cards.push({
+      key: "voice:note",
+      title: "How I talk",
+      content: voiceNote,
+      category: "personal",
+      emotion: "peaceful",
+      backgroundColor: "plum",
+    });
+  }
+
   for (const routine of program.routines) {
     const name = routine.name.trim();
-    const content = routineContent(routine);
+    const content = cardContent(routine.kind === "break" ? "Breaking a habit" : "Building a habit", routinePairs(routine));
     if (!name || !content) continue;
     cards.push({
       key: `routines:${routine.id}`,
-      title: `${routine.kind === "break" ? "Breaking" : "Building"}: ${name}`,
+      title: name,
       content,
       category: "health",
       emotion: "determined",
@@ -90,11 +169,14 @@ export function deriveProgramCards(program: ProgramData): ProgramCard[] {
     });
   }
 
-  if (program.plan.story.trim()) {
+  const story = cardContent("My story", [
+    asked(`${STORY_QUESTION.question} ${STORY_QUESTION.help}`, program.plan.story),
+  ]);
+  if (story) {
     cards.push({
       key: "plan:story",
       title: "My story",
-      content: program.plan.story.trim(),
+      content: story,
       category: "personal",
       emotion: "inspired",
       backgroundColor: "espresso",
@@ -103,14 +185,29 @@ export function deriveProgramCards(program: ProgramData): ProgramCard[] {
 
   for (const facet of program.plan.facets) {
     const text = facet.text.trim();
-    if (!text) continue;
+    const area = facet.area.trim() || "Another part of my life";
+    const content = cardContent(area, [asked(FACET_QUESTIONS[facet.id]?.question ?? `What's your plan for ${area}?`, text)]);
+    if (!content) continue;
     cards.push({
       key: `plan:${facet.id}`,
-      title: facet.area.trim() || "Another part of my life",
-      content: text,
+      title: area,
+      content,
       category: FACET_CATEGORIES[facet.id] ?? "personal",
       emotion: "focused",
       backgroundColor: "slate",
+    });
+  }
+
+  const support = [program.plan.supportName.trim(), program.plan.supportContact.trim()].filter(Boolean).join("\n");
+  const supportCard = cardContent("Someone to call", [asked(SUPPORT_QUESTION.question, support)]);
+  if (supportCard) {
+    cards.push({
+      key: "plan:support",
+      title: "Someone to call",
+      content: supportCard,
+      category: "relationships",
+      emotion: "grateful",
+      backgroundColor: "burgundy",
     });
   }
 

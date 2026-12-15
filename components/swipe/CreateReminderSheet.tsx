@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/TextField";
 import { useReminders } from "@/hooks/useReminders";
 import { useThemeMode } from "@/hooks/useThemeMode";
+import { programContentForEditor, programContentForSave } from "@/lib/programCards";
 import { CARD_BACKGROUNDS, CATEGORIES, EMOTIONS } from "@/lib/theme";
 import type { ContentType, Reminder } from "@/shared/types";
 
@@ -85,7 +86,7 @@ export function CreateReminderSheet({ open, onClose, reminder }: Props) {
     setEmotion(reminder?.emotion ?? "motivated");
     setBackgroundColor(reminder?.backgroundColor || "default");
     setContentType((reminder?.contentType as ContentType) || "text");
-    setContent(reminder?.content ?? "");
+    setContent(programContentForEditor(reminder?.content));
     setYoutubeUrl(reminder?.youtubeUrl ?? "");
     setFile(null);
     setError(null);
@@ -183,7 +184,7 @@ export function CreateReminderSheet({ open, onClose, reminder }: Props) {
           title: title.trim(),
           category,
           contentType,
-          content,
+          content: programContentForSave(reminder?.content, content),
           youtubeUrl,
           emotion,
           backgroundColor,

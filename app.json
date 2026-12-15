@@ -9,13 +9,18 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "com.nva.whyreminder",
+      "appleTeamId": "4SXCWYZ67W",
+      "buildNumber": "1",
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "Attach images to your Why reminders.",
-        "NSCameraUsageDescription": "Capture images for your Why reminders."
-      },
-      "bundleIdentifier": "com.nva.whyreminder"
+        "NSCameraUsageDescription": "Capture images for your Why reminders.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "com.nva.whyreminder",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#0A0A0A",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -55,6 +60,17 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4e3dc3aa-2efa-43ff-9584-1ba87edaf227"
+      },
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      }
+    },
+    "owner": "novannaoji20"
   }
 }

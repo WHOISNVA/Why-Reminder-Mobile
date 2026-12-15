@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -8,13 +9,17 @@ import { Wordmark } from "@/components/Wordmark";
 import { CreateReminderSheet } from "@/components/swipe/CreateReminderSheet";
 import { SwipeDeck } from "@/components/swipe/SwipeDeck";
 import { useAuth } from "@/hooks/useAuth";
+import { useProgram } from "@/hooks/useProgram";
 import { useReminders } from "@/hooks/useReminders";
 import { useThemeMode } from "@/hooks/useThemeMode";
+import { syncProgramCards } from "@/lib/programCards";
 import type { Reminder } from "@/shared/types";
 
 export default function SwipeScreen() {
   const { colors } = useThemeMode();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
+  const { program, ready } = useProgram(user?.id);
+  const queryClient = useQueryClient();
   const router = useRouter();
   const [category, setCategory] = useState("all");
   const [search, setSearch] = useState("");
@@ -25,6 +30,21 @@ export default function SwipeScreen() {
   const editingReminder = editing
     ? reminders.find((item) => item.id === editing.id) ?? editing
     : null;
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    syncProgramCards(user?.id, program)
+      .then((result) => {
+        if (!cancelled && (result.created || result.updated)) {
+          return queryClient.invalidateQueries({ queryKey: ["/api/reminders"] });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [program, queryClient, ready, user?.id]);
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={["top", "left", "right"]}>
