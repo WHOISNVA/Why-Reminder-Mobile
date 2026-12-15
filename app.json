@@ -20,7 +20,7 @@
     },
     "android": {
       "package": "com.nva.whyreminder",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#0A0A0A",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
