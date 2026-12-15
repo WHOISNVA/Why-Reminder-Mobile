@@ -11,7 +11,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.nva.whyreminder",
       "appleTeamId": "4SXCWYZ67W",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "Attach images to your Why reminders.",
         "NSCameraUsageDescription": "Capture images for your Why reminders.",
@@ -27,9 +27,10 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "permissions": [
+      "permissions": [],
+      "blockedPermissions": [
         "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_VIDEO",
         "android.permission.RECORD_AUDIO"
       ],
       "predictiveBackGestureEnabled": false
@@ -45,7 +46,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Attach images to your Why reminders."
+          "photosPermission": "Attach images to your Why reminders.",
+          "microphonePermission": false
         }
       ],
       [

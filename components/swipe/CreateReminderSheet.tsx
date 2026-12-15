@@ -4,6 +4,7 @@ import {
   Image,
   Keyboard,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -104,10 +105,12 @@ export function CreateReminderSheet({ open, onClose, reminder }: Props) {
 
       try {
         if (pickToken === "image") {
-          const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-          if (!permission.granted) {
-            setError("Photo access is required to attach an image.");
-            return;
+          if (Platform.OS === "ios") {
+            const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+            if (!permission.granted) {
+              setError("Photo access is required to attach an image.");
+              return;
+            }
           }
           const result = await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ["images"],
